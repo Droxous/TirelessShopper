@@ -251,6 +251,13 @@ public sealed class ShoppingTrip
         // All vendors that are left can be out of reach, then others may still sell a part of it.
         while (spots.Count > 0)
         {
+            // With only one left there is nothing to compare, and walking there shows whether there is a way.
+            if (spots.Count == 1)
+            {
+                chosen(spots[0]);
+                yield break;
+            }
+
             this.Tell("Looking for the quickest vendor");
             using var cancel = new CancellationTokenSource();
             var search = this.floor.FindClosest(spots, cancel.Token);
