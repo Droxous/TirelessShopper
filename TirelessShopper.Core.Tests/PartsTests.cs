@@ -35,6 +35,7 @@ public sealed class PartsTests
         Spot[] spots = [new(1, "", 5, "", default), new(2, "", 9, "", new Vector3(50, 0, 0)), new(3, "", 9, "", new Vector3(10, 0, 0))];
         Assert.Equal(2, Route.Guess(spots, 9, default));
         Assert.Equal(0, Route.Guess(spots, 1, default));
+        Assert.Equal(3, Route.Guess([.. spots, new(4, "", 70, "", default, IsTown: true)], 1, default));
     }
 
     [Fact]

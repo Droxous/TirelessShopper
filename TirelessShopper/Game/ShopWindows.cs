@@ -55,8 +55,12 @@ internal sealed unsafe class ShopWindows(ShopData shops)
 
     public static bool IsShopOpen => Shops.Any(GameUi.IsOpen);
 
+    /// <summary>
+    /// A question alone doesn't count. An invitation to a party uses the same window and can stay open for minutes, and while a shop asks
+    /// something, the shop itself is open as well.
+    /// </summary>
     public static bool IsAnythingOpen =>
-        IsShopOpen || Dialogs.Any(GameUi.IsOpen) || GameUi.IsOpen(GameUi.Talk) || GameUi.IsOpen(GameUi.YesNo) || GameUi.MenuEntries() is not null;
+        IsShopOpen || Dialogs.Any(GameUi.IsOpen) || GameUi.IsOpen(GameUi.Talk) || GameUi.MenuEntries() is not null;
 
     public Sight Look(Shop shop, Offer offer, out IReadOnlyList<Price> costs)
     {
