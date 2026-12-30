@@ -52,6 +52,16 @@ public sealed class Desk(
         return answer;
     }
 
+    /// <summary>A request of another plugin for a list that the player made. Like when the player starts it, what is possible is bought.</summary>
+    public (StartResult Result, Guid Id, string Message) Ask(string? plugin, ShoppingList? list)
+    {
+        var answer = this.Check(plugin, list);
+        say(answer.Result == StartResult.Started
+            ? $"{plugin} starts the list {list!.Name}"
+            : $"Refused {plugin ?? "an unknown plugin"}: {answer.Message} ({answer.Result})");
+        return answer;
+    }
+
     /// <summary>Starts a plan that the player has seen. Buys what is possible. Returns why it can't start, or null.</summary>
     public string? Start(Plan plan, string by)
     {
@@ -174,32 +184,21 @@ public sealed class Desk(
     private (StartResult Result, Guid Id, string Message) Check(string? plugin, int currency, (uint ItemId, uint Quantity)[]? items, uint? vendor)
     {
         if (!callers.Check(plugin))
-            return No(StartResult.NotAllowed, $"{plugin ?? "This plugin"} may not buy anything. You can allow it in Tireless Shopper's settings.");
+            return NotAllowed(plugin);
         if (currency != AnyCurrency && !Enum.IsDefined((Currency)currency))
             return No(StartResult.InvalidCurrency, $"There is no currency {currency}.");
         if (items is null || items.Length == 0)
             return No(StartResult.EmptyList, "There is nothing on the list.");
         if (items.Any(x => x.ItemId == 0 || x.Quantity == 0))
             return No(StartResult.InvalidQuantity, "Every entry needs an item and a number.");
-        if (!facts.IsLoggedIn)
-            return No(StartResult.NotLoggedIn, "No character is logged in.");
-        if (facts.Market is not { } market)
-            return No(StartResult.NotReady, "Tireless Shopper is still reading the game's shops.");
-        if (floor.IsLoading)
-            return No(StartResult.NotReady, "The area is still loading.");
-        if (this.IsBusy)
-            return No(StartResult.Busy, "Something is being bought already.");
+        if (this.FindRefusal(out var market) is { } refusal)
+            return refusal;
 
         Currency? wanted = currency == AnyCurrency ? null : (Currency)currency;
         var plan = Planner.Make(market, character, limits, items.Select(x => new Want(x.ItemId, x.Quantity, wanted, vendor, this.MayUseOthers)));
         if (plan.Problems.FirstOrDefault() is { } line)
         {
-            return No(line.Obstacle switch
-            {
-                Obstacle.Money => StartResult.BelowCurrencyThreshold,
-                Obstacle.Room or Obstacle.Elsewhere => StartResult.NotReady,
-                _ => StartResult.ItemUnavailable,
-            }, line.Problem ?? "It can't be bought.");
+            return No(line);
         }
 
         if (!plan.ToBuy.Any())
@@ -209,9 +208,47 @@ public sealed class Desk(
         foreach (var other in plan.ToBuy.Where(x => wanted is not null && x.Offer!.Currency != wanted))
             say($"{other.Name} is paid with {Words.Costs(market, other.Costs)} each, because {wanted!.Value.Name().ToLowerInvariant()} didn't work out");
         return (StartResult.Started, this.Begin(plan, market, plugin!), "Started");
-
-        static (StartResult, Guid, string) No(StartResult result, string message) => (result, Guid.Empty, message);
     }
+
+    private (StartResult Result, Guid Id, string Message) Check(string? plugin, ShoppingList? list)
+    {
+        if (!callers.Check(plugin))
+            return NotAllowed(plugin);
+        if (list is null)
+            return No(StartResult.ListNotFound, "There is no such list.");
+        if (this.FindRefusal(out var market) is { } refusal)
+            return refusal;
+
+        var plan = Planner.Make(market, character, limits, list.Wants(character));
+        if (!plan.ToBuy.Any())
+            return plan.Problems.FirstOrDefault() is { } line ? No(line) : No(StartResult.EmptyList, "You have all of it already.");
+        if (facts.FindProblem(plan.ToBuy.SelectMany(x => x.Places)) is { } problem)
+            return No(StartResult.NotReady, problem);
+        return (StartResult.Started, this.Begin(plan, market, plugin!), "Started");
+    }
+
+    /// <summary>Why nothing at all can be started now, or null.</summary>
+    private (StartResult Result, Guid Id, string Message)? FindRefusal(out Market market)
+    {
+        market = facts.Market!;
+        return !facts.IsLoggedIn ? No(StartResult.NotLoggedIn, "No character is logged in.")
+            : market is null ? No(StartResult.NotReady, "Tireless Shopper is still reading the game's shops.")
+            : floor.IsLoading ? No(StartResult.NotReady, "The area is still loading.")
+            : this.IsBusy ? No(StartResult.Busy, "Something is being bought already.")
+            : null;
+    }
+
+    private static (StartResult Result, Guid Id, string Message) NotAllowed(string? plugin) =>
+        No(StartResult.NotAllowed, $"{plugin ?? "This plugin"} may not buy anything. You can allow it in Tireless Shopper's settings.");
+
+    private static (StartResult Result, Guid Id, string Message) No(PlanLine line) => No(line.Obstacle switch
+    {
+        Obstacle.Money => StartResult.BelowCurrencyThreshold,
+        Obstacle.Room or Obstacle.Elsewhere => StartResult.NotReady,
+        _ => StartResult.ItemUnavailable,
+    }, line.Problem ?? "It can't be bought.");
+
+    private static (StartResult Result, Guid Id, string Message) No(StartResult result, string message) => (result, Guid.Empty, message);
 
     private Guid Begin(Plan plan, Market market, string by)
     {

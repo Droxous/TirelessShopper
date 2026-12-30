@@ -46,22 +46,25 @@ If you have Knightshopper, uninstall it to let Tireless Shopper take over for Ti
 
 ## Other plugins
 
-**Tireless** may buy without any setup. Every other plugin needs your permission under *Settings, Other plugins*, where it shows up after its first try.
+**Tireless** and **Tireless Duty** may buy without any setup, until you forbid it. Every other plugin needs your permission under *Settings, Other plugins*, where it shows up after its first try.
 
 The calls below are offered under `TirelessShopper.` and, while Knightshopper isn't installed, under `Knightshopper.` too, with the types that its public documentation describes. Other calls of Knightshopper aren't answered.
 
 | Call | Types |
 |---|---|
-| `ApiVersion` | `int` (1 for `TirelessShopper.`, 7 for `Knightshopper.`) |
+| `ApiVersion` | `int` (2 for `TirelessShopper.`, 7 for `Knightshopper.`) |
 | `IsBusy` | `bool` |
 | `Purchase.StartItems` | `(int currency, (uint item, uint total)[])` → `(int result, Guid id, string message)` |
 | `Purchase.StartItemFromVendor` | `(int currency, uint item, uint total, uint vendor)` → the same |
+| `Purchase.StartList` | `Guid list` → the same. Only under `TirelessShopper.` |
+| `GetLists` | `(Guid id, string name)[]`. Only under `TirelessShopper.` |
 | `Purchase.GetStatus` | `Guid` → `(int state, int index, int count, uint item, string message)` |
 | `Purchase.IsRunning`, `Purchase.Cancel` | `Guid` → `bool` |
 | `Purchase.Finished` | event `(Guid id, int state, string message)` |
 | `Vendor.FindClosestVendor` | `(int currency, uint item, int subCurrency, CancellationToken)` → `Task<(uint vendor, uint shop, uint actor, uint territory, Vector3 position, int subCurrency)?>` |
 
 - The number is always the **total to own afterwards**, worn gear included.
+- `Purchase.StartList` starts one of your own shopping lists, just like the button does, and buys what is possible of it.
 - `Purchase.StartItemFromVendor` can go to another vendor when the one named can't sell it, as long as other currencies are allowed in the settings.
 - Currencies: 0 bicolor gemstones, 1 company seals, 2 gil, 3 hunt, 4 MGP, 5 PvP, 6 scrips, 7 tomestones, 8 Firmament, 9 Cosmocredits, 10 Occult Crescent. Under `TirelessShopper.` there is also -1: whatever pays for it, tokens too.
 - Results: 0 started, 1 busy, 2 invalid currency, 3 nothing to buy, 4 not ready, 5 not logged in, 6 not allowed, 7 not available, 8 invalid quantity, 9 list not found, 10 not enough left above your minimum.

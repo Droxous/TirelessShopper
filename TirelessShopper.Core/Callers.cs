@@ -3,10 +3,10 @@ namespace TirelessShopper.Core;
 /// <summary>Which plugins may buy something.</summary>
 public sealed class Callers
 {
-    /// <summary>The internal name of Tireless.</summary>
-    public const string Tireless = "Tireless";
+    /// <summary>The internal names of the player's other plugins that buy things. They may do so until the player forbids it.</summary>
+    public static readonly string[] Known = ["Tireless", "TirelessDuty"];
 
-    public HashSet<string> Allowed { get; set; } = [Tireless];
+    public HashSet<string> Allowed { get; set; } = [.. Known];
 
     /// <summary>Those that asked, but weren't allowed to. The settings offer to allow them.</summary>
     public HashSet<string> Refused { get; set; } = [];

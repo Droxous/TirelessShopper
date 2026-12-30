@@ -15,7 +15,7 @@ public sealed class Configuration : IPluginConfiguration, ILimits
     /// <summary>The most to spend on one trip. Without an entry there is no limit.</summary>
     public Dictionary<uint, long> TripLimits { get; set; } = [];
 
-    /// <summary>Null until the player changes it, and then Tireless is only on it when the player wants that.</summary>
+    /// <summary>Null until the player changes it, and then Tireless and Tireless Duty are only on it when the player wants that.</summary>
     public List<string>? AllowedPlugins { get; set; }
 
     /// <summary>When the currency that another plugin asks for doesn't work out, another one is used.</summary>

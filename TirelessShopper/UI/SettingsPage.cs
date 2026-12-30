@@ -137,9 +137,9 @@ internal sealed class SettingsPage(App app, Widgets ui)
             ImGui.Text(plugin);
         }
 
-        if (!app.Callers.Allowed.Contains(Callers.Tireless))
-            this.DrawAllow(Callers.Tireless, "may not buy anything now");
-        foreach (var plugin in app.Callers.Refused.Where(x => x != Callers.Tireless).Order().ToList())
+        foreach (var plugin in Callers.Known.Where(x => !app.Callers.Allowed.Contains(x)))
+            this.DrawAllow(plugin, "may not buy anything now");
+        foreach (var plugin in app.Callers.Refused.Except(Callers.Known).Order().ToList())
             this.DrawAllow(plugin, "wanted to buy something");
     }
 
