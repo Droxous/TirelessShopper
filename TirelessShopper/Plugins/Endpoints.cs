@@ -15,7 +15,7 @@ internal sealed class Endpoints : IDisposable
 {
     public const string Knightshopper = "Knightshopper";
     private const string Own = "TirelessShopper";
-    private const int OwnVersion = 1;
+    private const int OwnVersion = 2;
 
     /// <summary>The version of Knightshopper's calls that brought the last one of those answered here.</summary>
     private const int KnightshopperVersion = 7;
@@ -33,6 +33,7 @@ internal sealed class Endpoints : IDisposable
         this.finished = Svc.PluginInterface.GetIpcProvider<Guid, int, string, object>($"{Own}.Purchase.Finished");
         this.finishedForKnightshopper = Svc.PluginInterface.GetIpcProvider<Guid, int, string, object>($"{Knightshopper}.Purchase.Finished");
         this.Register(this.own, Own, OwnVersion, _ => 0);
+        this.RegisterLists();
         app.Desk.Operations.Finished += this.OnFinished;
         this.Refresh();
     }
@@ -117,6 +118,26 @@ internal sealed class Endpoints : IDisposable
         int Known(int currency) => currency == Desk.AnyCurrency && prefix != Own ? int.MinValue : currency;
 
         static string? CallerOf(ICallGateProvider gate) => gate.GetContext()?.SourcePlugin?.InternalName;
+    }
+
+    /// <summary>The player's own lists. Those of Knightshopper work differently, so they aren't answered under its name.</summary>
+    private void RegisterLists()
+    {
+        var getLists = Svc.PluginInterface.GetIpcProvider<(Guid, string)[]>($"{Own}.GetLists");
+        getLists.RegisterFunc(() => OnFramework(() => this.app.Config.Lists.Select(x => (x.Id, x.Name)).ToArray()));
+
+        var startList = Svc.PluginInterface.GetIpcProvider<Guid, (int, Guid, string)>($"{Own}.Purchase.StartList");
+        startList.RegisterFunc(id =>
+        {
+            var plugin = startList.GetContext()?.SourcePlugin?.InternalName;
+            return OnFramework(() =>
+            {
+                var (result, purchase, message) = this.app.Desk.Ask(plugin, this.app.Config.Lists.Find(x => x.Id == id));
+                return ((int)result, purchase, message);
+            });
+        });
+
+        this.own.AddRange([getLists, startList]);
     }
 
     private (int, Guid, string) Ask(string? plugin, int currency, (uint Item, uint Quantity)[]? items, uint? vendor, Func<uint, long> elsewhere) =>

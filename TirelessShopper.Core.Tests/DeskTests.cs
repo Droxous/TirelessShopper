@@ -393,6 +393,40 @@ public sealed class DeskTests
     }
 
     [Fact]
+    public void TheOtherTirelessPluginsNeedNone()
+    {
+        var callers = new Callers();
+        Assert.True(callers.Check("Tireless"));
+        Assert.True(callers.Check("TirelessDuty"));
+        callers.Forbid("TirelessDuty");
+        Assert.Equal(StartResult.NotAllowed, this.world.OpenDesk(callers).Ask("TirelessDuty", ListOf((Potion, 5))).Result);
+    }
+
+    [Fact]
+    public void StartsAListForAnotherPlugin()
+    {
+        this.world.Bags[Potion] = 2;
+        var (result, id, _) = this.desk.Ask("TirelessDuty", ListOf((Potion, 5), (uint.MaxValue, 1)));
+        Assert.Equal(StartResult.Started, result);
+        this.world.Finish(this.desk);
+        Assert.True(this.desk.Operations.Find(id)!.IsOver);
+        Assert.Equal(5, this.world.Owned(Potion));
+    }
+
+    [Fact]
+    public void SaysWhyAListDoesNotStart()
+    {
+        Assert.Equal(StartResult.ListNotFound, this.desk.Ask("TirelessDuty", null).Result);
+        Assert.Equal(StartResult.EmptyList, this.desk.Ask("TirelessDuty", ListOf()).Result);
+        Assert.Equal(StartResult.ItemUnavailable, this.desk.Ask("TirelessDuty", ListOf((uint.MaxValue, 1))).Result);
+        this.world.Bags[Potion] = 5;
+        Assert.Equal(StartResult.EmptyList, this.desk.Ask("TirelessDuty", ListOf((Potion, 5))).Result);
+        this.world.Purse[Currencies.Gil] = 0;
+        Assert.Equal(StartResult.BelowCurrencyThreshold, this.desk.Ask("TirelessDuty", ListOf((Potion, 9))).Result);
+        Assert.False(this.desk.IsBusy);
+    }
+
+    [Fact]
     public void AStoppedTripClosesTheShopWhenAFightBegins()
     {
         this.world.ClosesLate = 5;
@@ -441,6 +475,9 @@ public sealed class DeskTests
         Assert.True(this.world.IsClosed);
         Assert.Equal(OperationState.Failed, this.desk.Operations.Last!.State);
     }
+
+    private static ShoppingList ListOf(params (uint Item, int Quantity)[] entries) =>
+        new() { Name = "Test", Entries = [.. entries.Select(x => new ListEntry { ItemId = x.Item, Quantity = x.Quantity })] };
 
     private Operation Buy(uint item, uint total)
     {
