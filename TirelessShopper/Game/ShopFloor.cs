@@ -35,6 +35,8 @@ internal sealed unsafe class ShopFloor(Navigation navigation, ShopWindows window
 
     public bool IsWalking => navigation.IsWalking;
 
+    public bool IsMapBuilding => navigation.IsMapBuilding;
+
     public string? WayProblem => navigation.Problem;
 
     public bool HasNoWay => navigation.HasNoRoute;

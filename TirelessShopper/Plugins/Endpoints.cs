@@ -15,7 +15,7 @@ internal sealed class Endpoints : IDisposable
 {
     public const string Knightshopper = "Knightshopper";
     private const string Own = "TirelessShopper";
-    private const int OwnVersion = 2;
+    private const int OwnVersion = 3;
 
     /// <summary>The version of Knightshopper's calls that brought the last one of those answered here.</summary>
     private const int KnightshopperVersion = 7;
@@ -34,6 +34,7 @@ internal sealed class Endpoints : IDisposable
         this.finishedForKnightshopper = Svc.PluginInterface.GetIpcProvider<Guid, int, string, object>($"{Knightshopper}.Purchase.Finished");
         this.Register(this.own, Own, OwnVersion, _ => 0);
         this.RegisterLists();
+        this.RegisterExact();
         app.Desk.Operations.Finished += this.OnFinished;
         this.Refresh();
     }
@@ -140,7 +141,15 @@ internal sealed class Endpoints : IDisposable
         this.own.AddRange([getLists, startList]);
     }
 
-    private (int, Guid, string) Ask(string? plugin, int currency, (uint Item, uint Quantity)[]? items, uint? vendor, Func<uint, long> elsewhere) =>
+    /// <summary>Knightshopper knows no such call, because it never pays with anything else.</summary>
+    private void RegisterExact()
+    {
+        var start = Svc.PluginInterface.GetIpcProvider<int, (uint, uint)[], (int, Guid, string)>($"{Own}.Purchase.StartItemsExactly");
+        start.RegisterFunc((currency, items) => this.Ask(start.GetContext()?.SourcePlugin?.InternalName, currency, items, null, _ => 0, isExact: true));
+        this.own.Add(start);
+    }
+
+    private (int, Guid, string) Ask(string? plugin, int currency, (uint Item, uint Quantity)[]? items, uint? vendor, Func<uint, long> elsewhere, bool isExact = false) =>
         OnFramework(() =>
         {
             (uint Item, uint Quantity)[]? wanted = items;
@@ -149,7 +158,7 @@ internal sealed class Endpoints : IDisposable
                 wanted = [.. items.Select(x => (x.Item, Quantity: (uint)Math.Max(0, x.Quantity - elsewhere(x.Item)))).Where(x => x.Quantity > 0)];
             }
 
-            var (result, id, message) = this.app.Desk.Ask(plugin, currency, wanted, vendor);
+            var (result, id, message) = this.app.Desk.Ask(plugin, currency, wanted, vendor, isExact);
             return ((int)result, id, message);
         });
 

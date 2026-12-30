@@ -52,9 +52,10 @@ The calls below are offered under `TirelessShopper.` and, while Knightshopper is
 
 | Call | Types |
 |---|---|
-| `ApiVersion` | `int` (2 for `TirelessShopper.`, 7 for `Knightshopper.`) |
+| `ApiVersion` | `int` (3 for `TirelessShopper.`, 7 for `Knightshopper.`) |
 | `IsBusy` | `bool` |
 | `Purchase.StartItems` | `(int currency, (uint item, uint total)[])` → `(int result, Guid id, string message)` |
+| `Purchase.StartItemsExactly` | The same, but never for another currency than the one named, whatever the settings say. Only under `TirelessShopper.` |
 | `Purchase.StartItemFromVendor` | `(int currency, uint item, uint total, uint vendor)` → the same |
 | `Purchase.StartList` | `Guid list` → the same. Only under `TirelessShopper.` |
 | `GetLists` | `(Guid id, string name)[]`. Only under `TirelessShopper.` |
@@ -67,7 +68,7 @@ The calls below are offered under `TirelessShopper.` and, while Knightshopper is
 - `Purchase.StartList` starts one of your own shopping lists, just like the button does, and buys what is possible of it.
 - `Purchase.StartItemFromVendor` can go to another vendor when the one named can't sell it, as long as other currencies are allowed in the settings.
 - Currencies: 0 bicolor gemstones, 1 company seals, 2 gil, 3 hunt, 4 MGP, 5 PvP, 6 scrips, 7 tomestones, 8 Firmament, 9 Cosmocredits, 10 Occult Crescent. Under `TirelessShopper.` there is also -1: whatever pays for it, tokens too.
-- Results: 0 started, 1 busy, 2 invalid currency, 3 nothing to buy, 4 not ready, 5 not logged in, 6 not allowed, 7 not available, 8 invalid quantity, 9 list not found, 10 not enough left above your minimum.
+- Results: 0 started, 1 busy, 2 invalid currency, 3 nothing to buy, 4 not ready, so ask again, 5 not logged in, 6 not allowed, 7 not available or no room in the bags, 8 invalid quantity, 9 list not found, 10 not enough left above your minimum.
 - States: 0 unknown, 1 running, 2 stopping, 3 done, 4 failed, 5 stopped.
 
 ## Build

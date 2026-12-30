@@ -43,9 +43,10 @@ public sealed class Desk(
     public bool IsBusy => this.Operations.Current is not null;
 
     /// <summary>A request of another plugin. It is only accepted when all of it can be bought.</summary>
-    public (StartResult Result, Guid Id, string Message) Ask(string? plugin, int currency, (uint ItemId, uint Quantity)[]? items, uint? vendor = null)
+    /// <param name="isExact">Only for the currency that was named, whatever the settings say. For things that nobody has to have.</param>
+    public (StartResult Result, Guid Id, string Message) Ask(string? plugin, int currency, (uint ItemId, uint Quantity)[]? items, uint? vendor = null, bool isExact = false)
     {
-        var answer = this.Check(plugin, currency, items, vendor);
+        var answer = this.Check(plugin, currency, items, vendor, isExact);
         say(answer.Result == StartResult.Started
             ? $"{plugin} asks for {string.Join(", ", items!.Select(x => $"{x.Quantity} {facts.Market!.Name(x.ItemId)}"))}"
             : $"Refused {plugin ?? "an unknown plugin"}: {answer.Message} ({answer.Result})");
@@ -181,7 +182,7 @@ public sealed class Desk(
         }
     }
 
-    private (StartResult Result, Guid Id, string Message) Check(string? plugin, int currency, (uint ItemId, uint Quantity)[]? items, uint? vendor)
+    private (StartResult Result, Guid Id, string Message) Check(string? plugin, int currency, (uint ItemId, uint Quantity)[]? items, uint? vendor, bool isExact)
     {
         if (!callers.Check(plugin))
             return NotAllowed(plugin);
@@ -195,7 +196,7 @@ public sealed class Desk(
             return refusal;
 
         Currency? wanted = currency == AnyCurrency ? null : (Currency)currency;
-        var plan = Planner.Make(market, character, limits, items.Select(x => new Want(x.ItemId, x.Quantity, wanted, vendor, this.MayUseOthers)));
+        var plan = Planner.Make(market, character, limits, items.Select(x => new Want(x.ItemId, x.Quantity, wanted, vendor, this.MayUseOthers && !isExact)));
         if (plan.Problems.FirstOrDefault() is { } line)
         {
             return No(line);
@@ -244,7 +245,7 @@ public sealed class Desk(
     private static (StartResult Result, Guid Id, string Message) No(PlanLine line) => No(line.Obstacle switch
     {
         Obstacle.Money => StartResult.BelowCurrencyThreshold,
-        Obstacle.Room or Obstacle.Elsewhere => StartResult.NotReady,
+        // Not "not ready", because others take that as a reason to ask again a moment later.
         _ => StartResult.ItemUnavailable,
     }, line.Problem ?? "It can't be bought.");
 

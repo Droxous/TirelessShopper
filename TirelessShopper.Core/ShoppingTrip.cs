@@ -23,6 +23,9 @@ public interface IShopFloor
 
     bool IsWalking { get; }
 
+    /// <summary>Tireless Navigation can't set out before it knows the ground, and that can take minutes in a new zone.</summary>
+    bool IsMapBuilding { get; }
+
     /// <summary>How the last way ended. Null when it got there.</summary>
     string? WayProblem { get; }
 
@@ -104,6 +107,9 @@ public sealed record Patience
 
     public double EachFurtherStop { get; init; } = 240;
 
+    /// <summary>For a long list Tireless waits half an hour.</summary>
+    public double EverythingAtMost { get; init; } = 1700;
+
     /// <summary>How often to talk to the same vendor.</summary>
     public int Talks { get; init; } = 3;
 
@@ -160,7 +166,7 @@ public sealed class ShoppingTrip
         this.bought = bought;
         this.left = [.. plan.ToBuy];
         this.Total = this.left.Count;
-        this.deadline = clock().AddSeconds(patience.Everything + (patience.EachFurtherStop * Math.Max(0, this.left.Count - 1)));
+        this.deadline = clock().AddSeconds(Math.Min(patience.Everything + (patience.EachFurtherStop * Math.Max(0, this.left.Count - 1)), Math.Max(patience.Everything, patience.EverythingAtMost)));
     }
 
     public int Total { get; }
@@ -316,6 +322,8 @@ public sealed class ShoppingTrip
         this.trouble = null;
         for (var tries = 0; tries < 2 && !this.floor.IsAt(spot); tries++)
         {
+            // A fight on the way ends the first try, and nobody teleports in the middle of it.
+            yield return Step.Do(this.WaitUntilFree());
             if (this.floor.IsWayTaken)
             {
                 this.Tell("Waiting until Tireless Navigation is free");
@@ -334,7 +342,7 @@ public sealed class ShoppingTrip
                 yield return Step.Wait(Pause);
                 this.CheckDeadline();
                 var now = this.clock();
-                if (Vector3.Distance(place, this.character.Position) > 1 || this.floor.IsLoading || this.floor.Obstacle is not null)
+                if (Vector3.Distance(place, this.character.Position) > 1 || this.floor.IsLoading || this.floor.IsMapBuilding || this.floor.Obstacle is not null)
                     (place, moved) = (this.character.Position, now);
                 stuck = now > end || (now - moved).TotalSeconds > this.patience.Standstill;
             }
