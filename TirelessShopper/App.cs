@@ -64,8 +64,11 @@ internal sealed class App : IDisposable, IShopFacts
 
     public Market? Market => this.Shops.Market;
 
-    /// <summary>Other plugins wait until this is false: the shop is closed, and the character stands still.</summary>
-    public bool IsBusy => this.Desk.IsBusy || this.Navigation.IsWalking || ShopWindows.IsShopOpen;
+    /// <summary>
+    /// Other plugins wait until this is false: its own shop is closed, and the character stands still. A shop that someone else
+    /// opened, such as JunkAway to sell there, is none of its business.
+    /// </summary>
+    public bool IsBusy => this.Desk.IsBusy || this.Navigation.IsWalking;
 
     public float Scale => ImGuiHelpers.GlobalScale;
 
