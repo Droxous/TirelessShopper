@@ -5,15 +5,25 @@ namespace TirelessShopper.Core;
 /// <summary>Decides where to go next.</summary>
 public static class Route
 {
-    /// <summary>The spots that sell most of what is left. Fewer stops are quicker than closer ones.</summary>
-    public static IReadOnlyList<Spot> Candidates(IEnumerable<PlanLine> left, IReadOnlySet<Spot> givenUp) =>
-        left.SelectMany(x => x.Places.Select(y => y.Spot).Distinct())
+    /// <summary>
+    /// The best spots of the zones that sell most of what is left. Going to another zone takes longest, so two vendors in one town are as
+    /// good as a single one in the wild.
+    /// </summary>
+    public static IReadOnlyList<Spot> Candidates(IEnumerable<PlanLine> left, IReadOnlySet<Spot> givenUp)
+    {
+        List<PlanLine> all = [.. left];
+        return all.SelectMany(x => x.Places.Select(y => y.Spot).Distinct())
             .Where(x => !givenUp.Contains(x))
-            .GroupBy(x => x)
-            .GroupBy(x => x.Count())
+            .Distinct()
+            .GroupBy(x => x.Territory)
+            .GroupBy(x => all.Count(y => y.Places.Any(z => z.Spot.Territory == x.Key && !givenUp.Contains(z.Spot))))
             .MaxBy(x => x.Key)?
-            .Select(x => x.Key)
+            .SelectMany(x => MostUseful(x, all))
             .ToList() ?? [];
+    }
+
+    private static IEnumerable<Spot> MostUseful(IEnumerable<Spot> spots, IReadOnlyList<PlanLine> left) =>
+        spots.GroupBy(x => left.Count(y => y.Places.Any(z => z.Spot == x))).MaxBy(x => x.Key)!;
 
     /// <summary>
     /// The stops as they will probably be, for the preview. On the way Tireless Navigation decides between vendors
@@ -38,7 +48,7 @@ public static class Route
         return stops;
     }
 
-    /// <summary>Without Tireless Navigation's answer: the nearest one here, or else the first one anywhere.</summary>
+    /// <summary>Without Tireless Navigation's answer: the nearest one here, or else one in a town.</summary>
     public static int Guess(IReadOnlyList<Spot> spots, uint territory, Vector3 position)
     {
         var best = -1;
@@ -50,7 +60,7 @@ public static class Route
 
         return best;
 
-        (bool, uint, float) Rank(Spot spot) =>
-            spot.Territory == territory ? (false, 0, Vector3.Distance(spot.Position, position)) : (true, spot.Territory, 0);
+        (int, uint, float) Rank(Spot spot) =>
+            spot.Territory == territory ? (0, 0, Vector3.Distance(spot.Position, position)) : (spot.IsTown ? 1 : 2, spot.Territory, 0);
     }
 }

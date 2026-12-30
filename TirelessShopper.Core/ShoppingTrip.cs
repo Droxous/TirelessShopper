@@ -77,8 +77,8 @@ public interface IShopFloor
 /// <summary>Every wait has an end.</summary>
 public sealed record Patience
 {
-    /// <summary>In seconds, like all others.</summary>
-    public double Choose { get; init; } = 20;
+    /// <summary>In seconds, like all others. Tireless Navigation answers within a minute once it knows the ground.</summary>
+    public double Choose { get; init; } = 65;
 
     public double Way { get; init; } = 480;
 
@@ -267,7 +267,16 @@ public sealed class ShoppingTrip
             this.Tell("Looking for the quickest vendor");
             using var cancel = new CancellationTokenSource();
             var search = this.floor.FindClosest(spots, cancel.Token);
-            yield return Step.Until(() => search.IsCompleted, this.patience.Choose);
+            var asked = this.clock();
+            var end = asked.AddSeconds(this.patience.Choose);
+            while (!search.IsCompleted && this.clock() < end)
+            {
+                yield return Step.Wait(Pause);
+                this.CheckDeadline();
+                if (this.floor.IsMapBuilding && (this.clock() - asked).TotalSeconds < this.patience.Way)
+                    end = this.clock().AddSeconds(this.patience.Choose);
+            }
+
             var index = search.IsCompletedSuccessfully ? search.Result : -2;
             if (!search.IsCompleted)
                 cancel.Cancel();

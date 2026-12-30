@@ -42,8 +42,8 @@ public sealed class Desk(
 
     public bool IsBusy => this.Operations.Current is not null;
 
-    /// <summary>A request of another plugin. It is only accepted when all of it can be bought.</summary>
-    /// <param name="isExact">Only for the currency that was named, whatever the settings say. For things that nobody has to have.</param>
+    /// <summary>A request of another plugin. It is only accepted when all of it can be bought, unless it is exact.</summary>
+    /// <param name="isExact">Only for the currency that was named, whatever the settings say. For things that nobody has to have, so what is possible is bought.</param>
     public (StartResult Result, Guid Id, string Message) Ask(string? plugin, int currency, (uint ItemId, uint Quantity)[]? items, uint? vendor = null, bool isExact = false)
     {
         var answer = this.Check(plugin, currency, items, vendor, isExact);
@@ -197,9 +197,12 @@ public sealed class Desk(
 
         Currency? wanted = currency == AnyCurrency ? null : (Currency)currency;
         var plan = Planner.Make(market, character, limits, items.Select(x => new Want(x.ItemId, x.Quantity, wanted, vendor, this.MayUseOthers && !isExact)));
+        // One thing that can't be bought is no reason to make a trip of its own for each of the others.
         if (plan.Problems.FirstOrDefault() is { } line)
         {
-            return No(line);
+            if (!isExact || !plan.ToBuy.Any())
+                return No(line);
+            say($"{line.Name} is left out: {line.Problem}");
         }
 
         if (!plan.ToBuy.Any())

@@ -25,6 +25,9 @@ internal sealed class ShopData
     /// <summary>Eureka, Bozja and the Occult Crescent. Only the player enters them.</summary>
     private static readonly HashSet<uint> Instances = [41, 48, 61];
 
+    /// <summary>The use of a town.</summary>
+    private const uint Town = 0;
+
     public Market? Market { get; private set; }
 
     public string? Problem { get; private set; }
@@ -152,7 +155,7 @@ internal sealed class ShopData
             // The same place can be listed several times, with tiny differences.
             spots.TryAdd((vendor, territory.RowId, (int)position.X, (int)position.Z), new Spot(
                 vendor, name.Length > 0 ? name : $"Vendor {vendor}", territory.RowId, territory.PlaceName.ValueNullable?.Name.ExtractText() ?? "",
-                position, Instances.Contains(territory.TerritoryIntendedUse.RowId)));
+                position, Instances.Contains(territory.TerritoryIntendedUse.RowId), territory.TerritoryIntendedUse.RowId == Town));
         }
 
         foreach (var territory in Svc.Data.GetExcelSheet<TerritoryType>().Where(IsUsable))

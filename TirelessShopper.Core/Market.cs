@@ -80,7 +80,8 @@ public sealed class Shop
 
 /// <summary>Where a vendor stands.</summary>
 /// <param name="IsInstance">A place that only the player enters, such as the Occult Crescent.</param>
-public sealed record Spot(uint VendorId, string Vendor, uint Territory, string Zone, Vector3 Position, bool IsInstance = false);
+/// <param name="IsTown">A place without enemies, that is easy to get to.</param>
+public sealed record Spot(uint VendorId, string Vendor, uint Territory, string Zone, Vector3 Position, bool IsInstance = false, bool IsTown = false);
 
 /// <param name="IsToken">Something that is mostly there to be traded in, such as the tokens of a raid. Never gear or materials.</param>
 public sealed record ItemInfo(uint Id, string Name, bool IsUnique, int StackSize, bool NeedsNoSlot = false, bool IsToken = false);

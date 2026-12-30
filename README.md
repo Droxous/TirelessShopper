@@ -55,7 +55,7 @@ The calls below are offered under `TirelessShopper.` and, while Knightshopper is
 | `ApiVersion` | `int` (3 for `TirelessShopper.`, 7 for `Knightshopper.`) |
 | `IsBusy` | `bool` |
 | `Purchase.StartItems` | `(int currency, (uint item, uint total)[])` → `(int result, Guid id, string message)` |
-| `Purchase.StartItemsExactly` | The same, but never for another currency than the one named, whatever the settings say. Only under `TirelessShopper.` |
+| `Purchase.StartItemsExactly` | The same, but never for another currency than the one named, whatever the settings say. Of several things it buys those that it can. Only under `TirelessShopper.` |
 | `Purchase.StartItemFromVendor` | `(int currency, uint item, uint total, uint vendor)` → the same |
 | `Purchase.StartList` | `Guid list` → the same. Only under `TirelessShopper.` |
 | `GetLists` | `(Guid id, string name)[]`. Only under `TirelessShopper.` |

@@ -270,6 +270,29 @@ public sealed class DeskTests
         Assert.Equal(1, this.world.Talks);
     }
 
+    /// <summary>One in the wild sells both, and two people in town sell one each.</summary>
+    [Fact]
+    public void TwoVendorsInATownAreAsGoodAsOneInTheWild()
+    {
+        const uint second = 4;
+        this.world.Shops.Add(FakeWorld.Shop(503, second, FakeWorld.Gil(Ether, 20)));
+        this.world.Spots.Add(new Spot(second, "Sue", 10, "Town", new System.Numerics.Vector3(20, 0, 0)));
+        this.world.Rebuild();
+        var (_, id, _) = this.desk.Ask("Tireless", GilCurrency, [(Potion, 5), (Ether, 2)]);
+        this.world.Finish(this.desk);
+        Assert.Equal(OperationState.Succeeded, this.desk.Operations.Find(id)!.State);
+        Assert.Equal([Near, second], this.world.Orders.Select(x => x.Vendor).Order());
+    }
+
+    [Fact]
+    public void WhatNobodyHasToHaveIsBoughtAsFarAsPossible()
+    {
+        Assert.Equal(StartResult.ItemUnavailable, this.desk.Ask("Tireless", GilCurrency, [(Dye, 1), (Potion, 5)]).Result);
+        Assert.Equal(StartResult.Started, this.desk.Ask("Tireless", GilCurrency, [(Dye, 1), (Potion, 5)], isExact: true).Result);
+        this.world.Finish(this.desk);
+        Assert.Equal(5, this.world.Owned(Potion));
+    }
+
     [Fact]
     public void OneThingThatFailsDoesNotKeepTheOthersFromBeingBought()
     {
