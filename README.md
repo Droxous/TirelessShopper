@@ -19,6 +19,8 @@ If you have Knightshopper, uninstall it to let Tireless Shopper take over for Ti
 
 - **Finds vendors.** Search for an item or choose a currency. You see who sells it, for how much, whether it is unlocked for your character, and which vendor is quickest to reach.
 - **Buys with** gil, company seals, tomestones, scrips, hunt currencies, MGP, PvP currencies, bicolor gemstones, Skybuilders' scrips, Cosmocredits and the currencies of the Occult Crescent.
+- **Trades in tokens**, such as those from raids and allied societies. Gear and materials are never given away.
+- **Finds another way to pay.** When another plugin asks for something in a currency that doesn't sell it, or that you don't have enough of, any other one is used that covers all of it. Tokens come last. *Settings, Other plugins* switches that off.
 - **Shopping lists** that you make, save and start, with a preview of the cost, the vendors and the order. The numbers can be totals to own, or what to buy on top.
 - **Checks first:** enough currency, room in your bags, bundle sizes, unique items, locks, and whether you are in a fight, a duty or a cutscene.
 - **Keeps a minimum** of each currency, and if you like spends no more than a limit on one trip.
@@ -27,7 +29,7 @@ If you have Knightshopper, uninstall it to let Tireless Shopper take over for Ti
 
 ## What it can't do yet
 
-- Things that are traded for other items instead of a currency, such as raid tokens.
+- Things that cost gear or materials, such as upgrades of a piece you own.
 - Enter the Occult Crescent, Eureka or Bozja. It buys there only while you are inside.
 - Vendors whose place isn't in the game's files. It says so.
 - The market board, and suggestions for better gear.
@@ -60,7 +62,8 @@ The calls below are offered under `TirelessShopper.` and, while Knightshopper is
 | `Vendor.FindClosestVendor` | `(int currency, uint item, int subCurrency, CancellationToken)` → `Task<(uint vendor, uint shop, uint actor, uint territory, Vector3 position, int subCurrency)?>` |
 
 - The number is always the **total to own afterwards**, worn gear included.
-- Currencies: 0 bicolor gemstones, 1 company seals, 2 gil, 3 hunt, 4 MGP, 5 PvP, 6 scrips, 7 tomestones, 8 Firmament, 9 Cosmocredits, 10 Occult Crescent.
+- `Purchase.StartItemFromVendor` can go to another vendor when the one named can't sell it, as long as other currencies are allowed in the settings.
+- Currencies: 0 bicolor gemstones, 1 company seals, 2 gil, 3 hunt, 4 MGP, 5 PvP, 6 scrips, 7 tomestones, 8 Firmament, 9 Cosmocredits, 10 Occult Crescent. Under `TirelessShopper.` there is also -1: whatever pays for it, tokens too.
 - Results: 0 started, 1 busy, 2 invalid currency, 3 nothing to buy, 4 not ready, 5 not logged in, 6 not allowed, 7 not available, 8 invalid quantity, 9 list not found, 10 not enough left above your minimum.
 - States: 0 unknown, 1 running, 2 stopping, 3 done, 4 failed, 5 stopped.
 

@@ -18,6 +18,9 @@ public sealed class Configuration : IPluginConfiguration, ILimits
     /// <summary>Null until the player changes it, and then Tireless is only on it when the player wants that.</summary>
     public List<string>? AllowedPlugins { get; set; }
 
+    /// <summary>When the currency that another plugin asks for doesn't work out, another one is used.</summary>
+    public bool UseOtherCurrencies { get; set; } = true;
+
     /// <summary>Answers the calls to Knightshopper while that isn't installed.</summary>
     public bool AnswerForKnightshopper { get; set; } = true;
 

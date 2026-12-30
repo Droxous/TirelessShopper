@@ -23,6 +23,9 @@ public sealed class Desk(
     Func<DateTime> clock,
     Action<string> say)
 {
+    /// <summary>Instead of the number of a currency: whatever pays for it.</summary>
+    public const int AnyCurrency = -1;
+
     private ShoppingTrip? trip;
     private Routine? routine;
     private Guid cancelled;
@@ -31,6 +34,9 @@ public sealed class Desk(
     private string? failed;
 
     public event Action<Receipt, string>? Bought;
+
+    /// <summary>When the currency that another plugin names doesn't work out, any other may be used.</summary>
+    public bool MayUseOthers { get; set; }
 
     public Operations Operations { get; } = new();
 
@@ -169,7 +175,7 @@ public sealed class Desk(
     {
         if (!callers.Check(plugin))
             return No(StartResult.NotAllowed, $"{plugin ?? "This plugin"} may not buy anything. You can allow it in Tireless Shopper's settings.");
-        if (!Enum.IsDefined((Currency)currency))
+        if (currency != AnyCurrency && !Enum.IsDefined((Currency)currency))
             return No(StartResult.InvalidCurrency, $"There is no currency {currency}.");
         if (items is null || items.Length == 0)
             return No(StartResult.EmptyList, "There is nothing on the list.");
@@ -184,7 +190,8 @@ public sealed class Desk(
         if (this.IsBusy)
             return No(StartResult.Busy, "Something is being bought already.");
 
-        var plan = Planner.Make(market, character, limits, items.Select(x => new Want(x.ItemId, x.Quantity, (Currency)currency, vendor)));
+        Currency? wanted = currency == AnyCurrency ? null : (Currency)currency;
+        var plan = Planner.Make(market, character, limits, items.Select(x => new Want(x.ItemId, x.Quantity, wanted, vendor, this.MayUseOthers)));
         if (plan.Problems.FirstOrDefault() is { } line)
         {
             return No(line.Obstacle switch
@@ -199,6 +206,8 @@ public sealed class Desk(
             return No(StartResult.EmptyList, "You have all of it already.");
         if (facts.FindProblem(plan.ToBuy.SelectMany(x => x.Places)) is { } problem)
             return No(StartResult.NotReady, problem);
+        foreach (var other in plan.ToBuy.Where(x => wanted is not null && x.Offer!.Currency != wanted))
+            say($"{other.Name} is paid with {Words.Costs(market, other.Costs)} each, because {wanted!.Value.Name().ToLowerInvariant()} didn't work out");
         return (StartResult.Started, this.Begin(plan, market, plugin!), "Started");
 
         static (StartResult, Guid, string) No(StartResult result, string message) => (result, Guid.Empty, message);

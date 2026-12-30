@@ -1,8 +1,10 @@
 namespace TirelessShopper.Core;
 
 /// <param name="Total">How many to own afterwards.</param>
+/// <param name="Currency">Null for whatever pays for it, tokens too.</param>
 /// <param name="Vendor">Only from this one.</param>
-public sealed record Want(uint ItemId, long Total, Currency? Currency = null, uint? Vendor = null);
+/// <param name="IsFlexible">When that doesn't work, any currency and vendor will do.</param>
+public sealed record Want(uint ItemId, long Total, Currency? Currency = null, uint? Vendor = null, bool IsFlexible = false);
 
 /// <summary>What the player wants to be left with, by the item that is the currency.</summary>
 public interface ILimits
@@ -113,12 +115,12 @@ public sealed class Planner(Market market, ICharacter character, ILimits limits)
         if (offers.Count == 0)
             return ([], Obstacle.NotSold, $"No vendor sells {name}.");
 
-        List<(Shop Shop, Offer Offer)> paid = [.. offers.Where(x => x.Offer.Currency is { } y && (want.Currency is null || want.Currency == y))];
+        List<(Shop Shop, Offer Offer)> paid = [.. offers.Where(x => market.CanPay(x.Offer) && (want.Currency is null || want.Currency == x.Offer.Currency))];
         if (paid.Count == 0)
         {
-            return ([], Obstacle.NotSold, offers.Any(x => x.Offer.Currency is not null)
+            return ([], Obstacle.NotSold, offers.Any(x => market.CanPay(x.Offer))
                 ? $"No vendor sells {name} for {want.Currency!.Value.Name().ToLowerInvariant()}."
-                : $"{name} is only traded for other items, and Tireless Shopper can't do that yet.");
+                : $"{name} is only traded for gear or materials, and Tireless Shopper doesn't give those away.");
         }
 
         List<Place> places = [.. market.PlacesOf(want.ItemId).Where(x => paid.Contains((x.Shop, x.Offer)))];
@@ -154,12 +156,28 @@ public sealed class Planner(Market market, ICharacter character, ILimits limits)
         if (owned >= total)
             return this.Without(want, Obstacle.Owned, before > 0 ? "Another line of the list gets it." : $"You have {owned} already.");
 
+        var best = this.FindBest(want, item, total, owned);
+        if (want is { IsFlexible: true, Currency: not null } && best.Obstacle is not Obstacle.None and not Obstacle.Room &&
+            this.FindBest(want with { Currency = null, Vendor = null }, item, total, owned, want.Currency) is { IsComplete: true } other)
+            best = other;
+
+        this.planned[want.ItemId] = before + best.Gets;
+        foreach (var cost in best.Costs)
+            this.spent[cost.Item] = this.SpentOn(cost.Item) + (cost.Amount * best.Purchases);
+        if (!item.NeedsNoSlot)
+            this.slotsTaken += (int)Math.Ceiling(Math.Max(0, best.Gets - character.RoomInStacks(item.Id)) / (double)Math.Max(item.StackSize, 1));
+        return best;
+    }
+
+    /// <param name="first">Of all currencies, this one is tried first.</param>
+    private PlanLine FindBest(Want want, ItemInfo item, long total, long owned, Currency? first = null)
+    {
         var (places, obstacle, problem) = FindPlaces(market, character, want);
         if (obstacle != Obstacle.None)
             return this.Without(want, obstacle, problem);
 
         PlanLine? best = null;
-        foreach (var deal in places.GroupBy(x => new Deal(x.Offer)).OrderBy(x => x.Key))
+        foreach (var deal in places.GroupBy(x => new Deal(x.Offer)).OrderBy(x => x.First().Offer.Currency != first).ThenBy(x => x.Key))
         {
             var line = this.Fill(want, item, total - owned, owned, [.. deal]);
             if (line.IsComplete)
@@ -172,12 +190,7 @@ public sealed class Planner(Market market, ICharacter character, ILimits limits)
                 best = line;
         }
 
-        this.planned[want.ItemId] = before + best!.Gets;
-        foreach (var cost in best.Costs)
-            this.spent[cost.Item] = this.SpentOn(cost.Item) + (cost.Amount * best.Purchases);
-        if (!item.NeedsNoSlot)
-            this.slotsTaken += (int)Math.Ceiling(Math.Max(0, best.Gets - character.RoomInStacks(item.Id)) / (double)Math.Max(item.StackSize, 1));
-        return best;
+        return best!;
     }
 
     private long SpentOn(uint currencyItem) => this.spent.GetValueOrDefault(currencyItem);
@@ -236,8 +249,8 @@ public sealed class Planner(Market market, ICharacter character, ILimits limits)
 
         public Deal(Offer offer)
         {
-            // Gil first, because everyone has some. Then what costs less for each piece.
-            this.currency = offer.Currency == Currency.Gil ? 0 : 1 + (int)(offer.Currency ?? 0);
+            // Gil first, because everyone has some, and tokens last, because they are hard to get. Then what costs less for each piece.
+            this.currency = offer.Currency switch { Currency.Gil => 0, { } other => 1 + (int)other, null => int.MaxValue };
             this.each = offer.Costs.Sum(x => (double)x.Amount) / offer.Bundle;
             this.text = $"{offer.Bundle}:{offer.IsHq}:{string.Join(",", offer.Costs.Select(x => $"{x.Item}*{x.Amount}"))}";
         }

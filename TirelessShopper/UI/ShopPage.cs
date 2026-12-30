@@ -121,7 +121,7 @@ internal sealed class ShopPage(App app, Widgets ui)
         this.stops = Route.Preview(this.plan, app.Character.Territory, app.Character.Position);
         this.places =
         [
-            .. app.Market!.PlacesOf(this.chosen).Where(x => x.Offer.Currency is { } y && (this.currency is null || this.currency == y))
+            .. app.Market!.PlacesOf(this.chosen).Where(x => app.Market.CanPay(x.Offer) && (this.currency is null || this.currency == x.Offer.Currency))
                 .DistinctBy(x => (x.Spot, string.Join(",", x.Offer.Costs))).Select(x => (x, Access.FindLock(x, app.Character)))
                 .OrderBy(x => x.Item2 is not null).ThenBy(x => x.x.Spot.Zone).Take(60),
         ];

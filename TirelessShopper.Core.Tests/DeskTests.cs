@@ -304,7 +304,7 @@ public sealed class DeskTests
 
     [Theory]
     [InlineData("Tireless", 99, Potion, 1, StartResult.InvalidCurrency)]
-    [InlineData("Tireless", -1, Potion, 1, StartResult.InvalidCurrency)]
+    [InlineData("Tireless", -2, Potion, 1, StartResult.InvalidCurrency)]
     [InlineData("Tireless", GilCurrency, Potion, 0, StartResult.InvalidQuantity)]
     [InlineData("Tireless", GilCurrency, 0, 1, StartResult.InvalidQuantity)]
     [InlineData("Tireless", GilCurrency, 999, 1, StartResult.ItemUnavailable)]
@@ -337,6 +337,30 @@ public sealed class DeskTests
         Assert.Equal(StartResult.NotReady, this.desk.Ask("Tireless", GilCurrency, [(Potion, 6)]).Result);
         this.world.IsLoggedIn = false;
         Assert.Equal(StartResult.NotLoggedIn, this.desk.Ask("Tireless", GilCurrency, [(Potion, 6)]).Result);
+    }
+
+    [Fact]
+    public void GearForTokensWhenItIsNotSoldForGil()
+    {
+        this.world.Shops.Add(Shop(9, Trader, ShopKind.Exchange, new Offer { ItemId = Ring, Costs = [new Price(Book, 4)] }));
+        this.world.Shops.RemoveAll(x => x.Id == 500);
+        this.world.Rebuild();
+        this.world.Purse[Book] = 6;
+        Assert.Equal(StartResult.ItemUnavailable, this.desk.Ask("Tireless", GilCurrency, [(Ring, 1)], Near).Result);
+
+        this.desk.MayUseOthers = true;
+        Assert.Equal(OperationState.Succeeded, this.Buy(Ring, 1).State);
+        Assert.Equal((1, 2, 1000), (this.world.Owned(Ring), this.world.Balance(Book), this.world.Balance(Currencies.Gil)));
+        Assert.Contains(this.world.Log, x => x.Contains("Ring is paid with 4 Book"));
+    }
+
+    [Fact]
+    public void ARequestCanLeaveTheCurrencyOpen()
+    {
+        var (result, _, _) = this.desk.Ask("Tireless", Desk.AnyCurrency, [(Dye, 3)]);
+        Assert.Equal(StartResult.Started, result);
+        this.world.Finish(this.desk);
+        Assert.Equal(75, this.world.Balance(Poetics));
     }
 
     [Fact]

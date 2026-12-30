@@ -126,11 +126,62 @@ public sealed class PlannerTests
     }
 
     [Fact]
-    public void SaysSoWhenItIsOnlyTradedForItems()
+    public void NeverGivesAwayGearOrMaterials()
     {
-        this.world.Shops.Add(Shop(9, Near, ShopKind.Exchange, new Offer { ItemId = 200, Costs = [new Price(Potion, 5)] }));
+        this.world.Shops.Add(Shop(9, Near, ShopKind.Exchange,
+            new Offer { ItemId = 200, Costs = [new Price(Potion, 5)] },
+            new Offer { ItemId = 200, Costs = [new Price(Book, 1), new Price(Sword, 1)] },
+            new Offer { ItemId = 200, Costs = [new Price(Book, 1)], IsPriceKnown = false }));
         this.world.Rebuild();
-        Assert.Contains("only traded for other items", this.Plan(new Want(200, 1)).Problem);
+        this.world.Purse[Book] = this.world.Purse[Sword] = this.world.Purse[Potion] = 50;
+        Assert.Contains("only traded for gear or materials", this.Plan(new Want(200, 1)).Problem);
+        Assert.DoesNotContain(this.world.Market!.Goods, x => x.Id == 200);
+    }
+
+    [Fact]
+    public void TokensPayWhenNoCurrencyIsNamed()
+    {
+        this.world.Shops.Add(Shop(9, Near, ShopKind.Exchange, new Offer { ItemId = 200, Costs = [new Price(Book, 4), new Price(Poetics, 10)] }));
+        this.world.Rebuild();
+        Assert.Contains("Insufficient Book", this.Plan(new Want(200, 1)).Problem);
+        this.world.Purse[Book] = 9;
+        Assert.Equal(2, this.Plan(new Want(200, 2)).Purchases);
+        this.world.Kept[Book] = 2;
+        Assert.Equal(1, this.Plan(new Want(200, 2)).Purchases);
+        Assert.Equal(Obstacle.NotSold, this.Plan(new Want(200, 1, Currency.Gil)).Obstacle);
+        Assert.Equal([Book], this.world.Market!.Tokens.Select(x => x.Id));
+    }
+
+    [Fact]
+    public void AnotherCurrencyHelpsOutWhenItMay()
+    {
+        this.world.Shops.Add(Shop(9, Near, ShopKind.Exchange,
+            new Offer { ItemId = Ether, Costs = [new Price(Book, 1)] },
+            new Offer { ItemId = Ether, Costs = [new Price(Poetics, 30)], Currency = Currency.Tomestone }));
+        this.world.Rebuild();
+        this.world.Purse[Book] = 5;
+        var want = new Want(Ether, 2, Currency.Gil, Far, true);
+        Assert.Equal(Currency.Gil, this.Plan(want).Offer!.Currency);
+
+        this.world.Purse[Currencies.Gil] = 30;
+        Assert.Equal(Obstacle.Money, this.Plan(want with { IsFlexible = false }).Obstacle);
+        Assert.Equal(Currency.Tomestone, this.Plan(want).Offer!.Currency);
+
+        // Tokens are the last resort.
+        this.world.Kept[Poetics] = 90;
+        Assert.Equal(new Price(Book, 1), this.Plan(want).Offer!.Costs[0]);
+
+        // When nothing works, the answer is about what was asked for.
+        this.world.Purse[Book] = 1;
+        Assert.Contains("Insufficient Gil", this.Plan(want).Problem);
+    }
+
+    [Fact]
+    public void TheCurrencyThatWasAskedForComesFirstAtOtherVendorsToo()
+    {
+        this.world.Shops.Add(Shop(9, Near, ShopKind.Exchange, new Offer { ItemId = Potion, Costs = [new Price(Poetics, 1)], Currency = Currency.Tomestone }));
+        this.world.Rebuild();
+        Assert.Equal(Currency.Tomestone, this.Plan(new Want(Potion, 2, Currency.Tomestone, Far, true)).Offer!.Currency);
     }
 
     [Fact]

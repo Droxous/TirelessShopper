@@ -31,8 +31,11 @@ public sealed class Offer
 
     public required IReadOnlyList<Price> Costs { get; init; }
 
-    /// <summary>Null when it costs something that isn't a currency.</summary>
+    /// <summary>Null when it costs tokens or other items, or several currencies.</summary>
     public Currency? Currency { get; init; }
+
+    /// <summary>The game's data tells everything about the price.</summary>
+    public bool IsPriceKnown { get; init; } = true;
 
     public IReadOnlyList<uint> Quests { get; init; } = [];
 
@@ -79,7 +82,8 @@ public sealed class Shop
 /// <param name="IsInstance">A place that only the player enters, such as the Occult Crescent.</param>
 public sealed record Spot(uint VendorId, string Vendor, uint Territory, string Zone, Vector3 Position, bool IsInstance = false);
 
-public sealed record ItemInfo(uint Id, string Name, bool IsUnique, int StackSize, bool NeedsNoSlot = false);
+/// <param name="IsToken">Something that is mostly there to be traded in, such as the tokens of a raid. Never gear or materials.</param>
+public sealed record ItemInfo(uint Id, string Name, bool IsUnique, int StackSize, bool NeedsNoSlot = false, bool IsToken = false);
 
 /// <summary>A place to buy something at: which shop, from whom, and where.</summary>
 public sealed record Place(Offer Offer, Shop Shop, Counter Counter, Spot Spot);
@@ -120,10 +124,20 @@ public sealed class Market
 
     public IReadOnlyList<uint> Tomestones { get; }
 
-    /// <summary>Everything that someone sells for a currency.</summary>
-    public IEnumerable<ItemInfo> Goods => this.byItem.Where(x => x.Value.Any(y => y.Offer.Currency is not null)).Select(x => this.Item(x.Key));
+    /// <summary>Everything that someone sells for currencies or tokens.</summary>
+    public IEnumerable<ItemInfo> Goods => this.byItem.Where(x => x.Value.Any(y => this.CanPay(y.Offer))).Select(x => this.Item(x.Key));
+
+    /// <summary>All tokens that buy something.</summary>
+    public IEnumerable<ItemInfo> Tokens => this.byItem.Values.SelectMany(x => x).Select(x => x.Offer).Where(x => x.Currency is null && this.CanPay(x))
+        .SelectMany(x => x.Costs).Select(x => x.Item).Distinct().Where(x => !this.IsCurrency(x)).Select(this.Item);
+
+    /// <summary>Whether it costs only what may be given away: currencies and tokens.</summary>
+    public bool CanPay(Offer offer) => offer.Currency is not null ||
+        (offer.IsPriceKnown && offer.Costs.All(x => this.IsCurrency(x.Item) || this.Item(x.Item).IsToken));
 
     public ItemInfo Item(uint id) => this.items.GetValueOrDefault(id) ?? new ItemInfo(id, $"Item {id}", false, 1);
+
+    private bool IsCurrency(uint item) => Currencies.Of(item, this.Tomestones) is not null;
 
     public string Name(uint id) => this.Item(id).Name;
 

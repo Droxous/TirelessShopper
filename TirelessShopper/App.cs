@@ -34,6 +34,7 @@ internal sealed class App : IDisposable, IShopFacts
         this.floor = new ShopFloor(this.Navigation, this.windows);
         this.Diary = OpenDiary();
         this.Desk = new Desk(this, this.Character, this.Config, this.floor, this.Callers, new Patience(), () => DateTime.UtcNow, this.Journal.Add);
+        this.Desk.MayUseOthers = this.Config.UseOtherCurrencies;
         this.Desk.Bought += this.OnBought;
         this.endpoints = new Endpoints(this);
         Svc.Framework.Update += this.OnUpdate;
@@ -73,6 +74,7 @@ internal sealed class App : IDisposable, IShopFacts
     public void ConfigChanged()
     {
         this.Config.Save();
+        this.Desk.MayUseOthers = this.Config.UseOtherCurrencies;
         this.endpoints.Refresh();
     }
 

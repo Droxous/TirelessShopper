@@ -92,10 +92,10 @@ internal sealed class Endpoints : IDisposable
         isBusy.RegisterFunc(() => OnFramework(() => this.app.IsBusy));
 
         var startItems = plugins.GetIpcProvider<int, (uint, uint)[], (int, Guid, string)>($"{prefix}.Purchase.StartItems");
-        startItems.RegisterFunc((currency, items) => this.Ask(CallerOf(startItems), currency, items, null, elsewhere));
+        startItems.RegisterFunc((currency, items) => this.Ask(CallerOf(startItems), Known(currency), items, null, elsewhere));
 
         var startItem = plugins.GetIpcProvider<int, uint, uint, uint, (int, Guid, string)>($"{prefix}.Purchase.StartItemFromVendor");
-        startItem.RegisterFunc((currency, item, quantity, vendor) => this.Ask(CallerOf(startItem), currency, [(item, quantity)], vendor, elsewhere));
+        startItem.RegisterFunc((currency, item, quantity, vendor) => this.Ask(CallerOf(startItem), Known(currency), [(item, quantity)], vendor, elsewhere));
 
         var getStatus = plugins.GetIpcProvider<Guid, (int, int, int, uint, string)>($"{prefix}.Purchase.GetStatus");
         getStatus.RegisterFunc(id => OnFramework(() => this.app.Desk.Operations.Find(id) is { } found
@@ -109,9 +109,12 @@ internal sealed class Endpoints : IDisposable
         cancel.RegisterFunc(id => OnFramework(() => this.app.Desk.Cancel(id)));
 
         var findVendor = plugins.GetIpcProvider<int, uint, int, CancellationToken, Task<VendorAnswer>>($"{prefix}.Vendor.FindClosestVendor");
-        findVendor.RegisterFunc(this.FindVendor);
+        findVendor.RegisterFunc((currency, item, subCurrency, token) => this.FindVendor(Known(currency), item, subCurrency, token));
 
         list.AddRange([apiVersion, isBusy, startItems, startItem, getStatus, isRunning, cancel, findVendor]);
+
+        // Knightshopper doesn't know "any currency", so nothing else is made of it under its name.
+        int Known(int currency) => currency == Desk.AnyCurrency && prefix != Own ? int.MinValue : currency;
 
         static string? CallerOf(ICallGateProvider gate) => gate.GetContext()?.SourcePlugin?.InternalName;
     }
@@ -131,20 +134,21 @@ internal sealed class Endpoints : IDisposable
 
     private async Task<VendorAnswer> FindVendor(int currency, uint item, int subCurrency, CancellationToken token)
     {
-        if (!Enum.IsDefined((Currency)currency) || item == 0)
+        var isAny = currency == Desk.AnyCurrency;
+        if ((!isAny && !Enum.IsDefined((Currency)currency)) || item == 0)
             return null;
 
         var tomestones = this.app.Market?.Tomestones ?? [];
-        var kinds = Currencies.Items((Currency)currency, tomestones);
+        IReadOnlyList<uint> kinds = isAny ? [] : Currencies.Items((Currency)currency, tomestones);
         if (subCurrency < -1 || subCurrency >= kinds.Count)
             return null;
         uint? payment = subCurrency < 0 ? null : kinds[subCurrency];
         try
         {
-            var search = await Svc.Framework.RunOnTick(() => this.app.Desk.FindQuickest(new Want(item, 1, (Currency)currency), payment, token), cancellationToken: token).ConfigureAwait(false);
+            var search = await Svc.Framework.RunOnTick(() => this.app.Desk.FindQuickest(new Want(item, 1, isAny ? null : (Currency)currency), payment, token), cancellationToken: token).ConfigureAwait(false);
             if (search is not { } place)
                 return null;
-            var kind = kinds.Select((x, i) => (Item: x, Index: i)).First(x => place.Offer.Costs.Any(y => y.Item == x.Item)).Index;
+            var kind = kinds.ToList().FindIndex(x => place.Offer.Costs.Any(y => y.Item == x));
             return (place.Spot.VendorId, place.Shop.Id, place.Spot.VendorId, place.Spot.Territory, place.Spot.Position, kind);
         }
         catch (Exception e) when (e is not OperationCanceledException)

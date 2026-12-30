@@ -13,6 +13,10 @@ namespace TirelessShopper.Game;
 internal sealed class ShopData
 {
     private const uint Crystals = 59;
+
+    /// <summary>Miscellany, other, seasonal miscellany and currency: tokens, vouchers and the like, but no gear and no materials.</summary>
+    private static readonly HashSet<uint> TokenCategories = [61, 63, 85, 100];
+
     private const int LargestBagStack = 999;
 
     /// <summary>What a territory is for: cities, fields, trial areas, housing, the Firmament, the Gold Saucer and Cosmic Exploration.</summary>
@@ -75,7 +79,8 @@ internal sealed class ShopData
         var wanted = shops.SelectMany(x => x.Offers).SelectMany(x => x.Costs.Select(y => y.Item).Append(x.ItemId)).Concat(currencies).ToHashSet();
         var items = Svc.Data.GetExcelSheet<SheetItem>().Where(x => wanted.Contains(x.RowId) && !x.Name.IsEmpty).Select(x => new ItemInfo(
             x.RowId, x.Name.ExtractText(), x.IsUnique, (int)x.StackSize,
-            x.ItemUICategory.RowId == Crystals || x.StackSize > LargestBagStack || currencies.Contains(x.RowId) && x.RowId != 47868));
+            x.ItemUICategory.RowId == Crystals || x.StackSize > LargestBagStack || currencies.Contains(x.RowId) && x.RowId != 47868,
+            TokenCategories.Contains(x.ItemUICategory.RowId) && x.EquipSlotCategory.RowId == 0));
         // Without a name nobody can buy it on purpose.
         List<ItemInfo> named = [.. items];
         return new Market(shops, FindSpots(vendors), named, sheets.Tomestones.Values, vendors);

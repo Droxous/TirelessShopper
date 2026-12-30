@@ -1,12 +1,13 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.1.0.0</Version>
+    <Version>0.2.0.0</Version>
     <Name>Tireless Shopper</Name>
     <Author>Droxous</Author>
     <Punchline>Buys what you need from the game's vendors, and counts your bags to be sure.</Punchline>
     <Description>Finds who sells an item, goes there with Tireless Navigation, buys the right amount and closes the shop again.
 
-- Gil, company seals, tomestones, scrips, hunt currencies, MGP, PvP, bicolor gemstones, Firmament, Cosmocredits and Occult Crescent.
+- Gil, company seals, tomestones, scrips, hunt currencies, MGP, PvP, bicolor gemstones, Firmament, Cosmocredits, Occult Crescent, and tokens such as those from raids.
+- Uses another currency when the one that another plugin asks for doesn't work out.
 - Shopping lists with a preview of cost, vendors and order.
 - Counts your bags before and after each purchase, so nothing is bought twice.
 - Keeps a minimum of each currency, with an optional limit per trip.

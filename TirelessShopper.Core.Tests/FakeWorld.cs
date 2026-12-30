@@ -12,6 +12,7 @@ internal sealed class FakeWorld : ICharacter, ILimits, IShopFloor, IShopFacts
     public const uint Dye = 103;
     public const uint Sword = 104;
     public const uint Poetics = 28;
+    public const uint Book = 105;
     public const uint Near = 1;
     public const uint Far = 2;
     public const uint Trader = 3;
@@ -143,6 +144,7 @@ internal sealed class FakeWorld : ICharacter, ILimits, IShopFloor, IShopFacts
             new ItemInfo(Potion, "Potion", false, 999), new ItemInfo(Ether, "Ether", false, 999), new ItemInfo(Ring, "Ring", true, 1),
             new ItemInfo(Dye, "Dye", false, 999), new ItemInfo(Sword, "Sword", false, 1),
             new ItemInfo(Currencies.Gil, "Gil", false, 1), new ItemInfo(Poetics, "Poetics", false, 1),
+            new ItemInfo(Book, "Book", false, 999, IsToken: true),
         ],
         [Poetics], this.Spots.ToDictionary(x => x.VendorId, x => x.Vendor));
 

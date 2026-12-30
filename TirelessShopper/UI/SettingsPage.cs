@@ -9,6 +9,11 @@ namespace TirelessShopper.UI;
 
 internal sealed class SettingsPage(App app, Widgets ui)
 {
+    private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(3);
+
+    private List<uint> tokens = [];
+    private DateTime countedAt;
+
     public void Draw()
     {
         ui.Heading("Settings");
@@ -31,7 +36,7 @@ internal sealed class SettingsPage(App app, Widgets ui)
 
     private void DrawLimits()
     {
-        ui.SectionTitle("What to keep", "Tireless Shopper never spends more than this leaves you with, also when another plugin asks. A trip is one list or one request.");
+        ui.SectionTitle("What to keep", "Tireless Shopper never spends more than this leaves you with, also when another plugin asks. A trip is one list or one request. Tokens show up while you have some.");
         if (app.Market is not { } market)
         {
             Widgets.Text("This shows up once a character is logged in and the shops are read.", Theme.Muted);
@@ -48,7 +53,15 @@ internal sealed class SettingsPage(App app, Widgets ui)
         ImGui.TableHeadersRow();
         var isLoggedIn = app.IsLoggedIn;
         Currency[] order = [Currency.Gil, .. Enum.GetValues<Currency>().Where(x => x != Currency.Gil)];
-        foreach (var item in order.SelectMany(x => Currencies.Items(x, market.Tomestones)))
+        if (DateTime.UtcNow - this.countedAt > Fresh)
+        {
+            // There are hundreds of tokens, so only those that matter now are listed.
+            this.countedAt = DateTime.UtcNow;
+            this.tokens = [.. market.Tokens.Where(x => app.Config.Minimums.ContainsKey(x.Id) || app.Config.TripLimits.ContainsKey(x.Id) ||
+                                                       (isLoggedIn && app.Character.Balance(x.Id) > 0)).OrderBy(x => x.Name).Select(x => x.Id)];
+        }
+
+        foreach (var item in order.SelectMany(x => Currencies.Items(x, market.Tomestones)).Concat(this.tokens))
         {
             using var id = ImRaii.PushId((int)item);
             ImGui.TableNextRow();
@@ -103,6 +116,13 @@ internal sealed class SettingsPage(App app, Widgets ui)
             Widgets.Text("Tireless buys with Tireless Shopper.", Theme.Good);
 
         ui.SectionTitle("Who may buy", "Other plugins only spend your currencies when you allow it here.");
+        ui.Toggle("Use another currency when the one they ask for doesn't work", app.Config.UseOtherCurrencies, x =>
+        {
+            app.Config.UseOtherCurrencies = x;
+            app.ConfigChanged();
+        }, "For example tomestones or raid tokens for a piece of gear, when it isn't sold for gil or you don't have enough. What you want to keep is always kept.");
+        ImGui.Dummy(ui.S(0, 2));
+
         foreach (var plugin in app.Callers.Allowed.Order().ToList())
         {
             using var id = ImRaii.PushId(plugin);

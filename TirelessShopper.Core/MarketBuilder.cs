@@ -243,6 +243,7 @@ public static class MarketBuilder
                     Bundle = amount,
                     Costs = costs,
                     Currency = known && kinds.Length == 1 ? kinds[0] : null,
+                    IsPriceKnown = known,
                     Quests = [.. quests, .. Some(row.Quest)],
                     Achievement = row.Achievement,
                     Page = page,

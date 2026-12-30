@@ -221,6 +221,13 @@ internal sealed unsafe class ShopWindows(ShopData shops)
         return (Sight.Missing, -1, []);
     }
 
+    /// <summary>
+    /// The windows can name a currency by another number than its item. Tokens are always the item itself, and the same thing
+    /// can be there for different ones, so they have to match exactly.
+    /// </summary>
+    private static bool IsSamePrice(Offer offer, List<Price> shown) =>
+        offer.Costs.All(x => shown.Any(y => y.Amount == x.Amount && (offer.Currency is not null || y.Item == x.Item)));
+
     private (Sight Sight, int Row, IReadOnlyList<Price> Costs) FindExchange(Offer offer)
     {
         var agent = AgentShop.Instance();
@@ -242,7 +249,7 @@ internal sealed unsafe class ShopWindows(ShopData shops)
                     shown.Add(new Price(cost.ItemId % HighQuality, cost.ItemCount));
             }
 
-            if (shown.Count == offer.Costs.Count && offer.Costs.All(x => shown.Any(y => y.Amount == x.Amount)))
+            if (shown.Count == offer.Costs.Count && IsSamePrice(offer, shown))
                 return (Sight.Found, i, offer.Costs);
             this.OtherPrice = $"{offer.ItemId} should cost {Text(offer.Costs)}, but the shop shows {Text(shown)}";
         }
@@ -308,10 +315,10 @@ internal sealed unsafe class ShopWindows(ShopData shops)
 
         static bool Costs(ref AddonInclusionShop.InclusionShopAtkValues.InclusionShopItem item, Offer offer)
         {
-            var amounts = new List<uint>();
-            foreach (var amount in item.GiveAmount)
-                amounts.Add(amount.UInt);
-            return offer.Costs.All(x => amounts.Contains(x.Amount));
+            var shown = new List<Price>();
+            for (var i = 0; i < item.GiveAmount.Length; i++)
+                shown.Add(new Price(item.GiveItemId[i].UInt % HighQuality, item.GiveAmount[i].UInt));
+            return IsSamePrice(offer, shown);
         }
     }
 
