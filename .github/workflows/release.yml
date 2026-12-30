@@ -1,0 +1,71 @@
+name: Release
+
+# Every change that is merged into main becomes a release. Aethervault looks for it every hour, and then the game offers the update.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+concurrency:
+  group: release
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      DALAMUD_HOME: ${{ github.workspace }}/.dalamud
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find the version
+        id: version
+        run: |
+          version=$(.github/next-version.sh)
+          echo "Next release: ${version:-none, this commit is released already}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.version.outputs.version != ''
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download Dalamud
+        if: steps.version.outputs.version != ''
+        run: |
+          curl -fsSL --retry 3 -o dalamud.zip https://goatcorp.github.io/dalamud-distrib/latest.zip
+          unzip -q dalamud.zip -d "$DALAMUD_HOME"
+
+      - name: Build and test
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dotnet build -c Release -p:Version="$VERSION"
+          dotnet test TirelessShopper.Core.Tests -c Release --no-build
+
+      - name: Publish
+        if: steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          built=TirelessShopper/bin/Release/TirelessShopper
+          test "$(jq -r .AssemblyVersion $built/TirelessShopper.json)" = "$VERSION"
+
+          before=$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null || true)
+          if [ -n "$before" ]; then git log --no-merges --format='- %s' "$before..HEAD" > notes.md; else echo 'The first version.' > notes.md; fi
+
+          zip="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.zip"
+          icon="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/TirelessShopper/images/icon.png"
+          jq --arg zip "$zip" --arg icon "$icon" --arg updated "$(date +%s)" --rawfile notes notes.md \
+            '[. + {DownloadLinkInstall: $zip, DownloadLinkUpdate: $zip, DownloadLinkTesting: $zip, IconUrl: $icon, LastUpdate: $updated, Changelog: ($notes | rtrimstr("\n"))}]' \
+            $built/TirelessShopper.json > repo.json
+
+          gh release create "v$VERSION" $built/latest.zip repo.json --target "$GITHUB_SHA" --title "Tireless Shopper v$VERSION" --notes-file notes.md --latest

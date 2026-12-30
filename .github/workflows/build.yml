@@ -1,0 +1,34 @@
+# Builds and tests only. release.yml publishes what is merged into main.
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DALAMUD_HOME: ${{ github.workspace }}/.dalamud
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download Dalamud
+        run: |
+          curl -sSfL -o dalamud.zip https://goatcorp.github.io/dalamud-distrib/latest.zip
+          unzip -q dalamud.zip -d "$DALAMUD_HOME"
+
+      - run: dotnet build -c Release
+      - run: dotnet test TirelessShopper.Core.Tests -c Release --no-build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TirelessShopper
+          path: TirelessShopper/bin/Release/TirelessShopper/latest.zip

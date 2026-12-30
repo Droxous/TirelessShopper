@@ -1,0 +1,26 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.1.0.0</Version>
+    <Name>Tireless Shopper</Name>
+    <Author>Droxous</Author>
+    <Punchline>Buys what you need from the game's vendors, and counts your bags to be sure.</Punchline>
+    <Description>Finds who sells an item, goes there with Tireless Navigation, buys the right amount and closes the shop again.
+
+- Gil, company seals, tomestones, scrips, hunt currencies, MGP, PvP, bicolor gemstones, Firmament, Cosmocredits and Occult Crescent.
+- Shopping lists with a preview of cost, vendors and order.
+- Counts your bags before and after each purchase, so nothing is bought twice.
+- Keeps a minimum of each currency, with an optional limit per trip.
+- Every wait has a time limit, and when it gives up it says why.
+- Buys for Tireless without any setup.
+
+This version is new and has not been tested in the running game yet. Start with one cheap item for gil.</Description>
+    <RepoUrl>https://github.com/Droxous/TirelessShopper</RepoUrl>
+    <Tags>shop;vendor;buy;currency;tomestone;scrip;list</Tags>
+    <CategoryTags>inventory;utility</CategoryTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TirelessShopper.Core\TirelessShopper.Core.csproj" />
+    <Content Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
