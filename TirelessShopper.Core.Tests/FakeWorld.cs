@@ -109,6 +109,8 @@ internal sealed class FakeWorld : ICharacter, ILimits, IShopFloor, IShopFacts
 
     public bool IsWayTaken { get; set; }
 
+    public bool IsMapBuilding { get; set; }
+
     public bool IsWalking => this.goal is not null;
 
     public string? WayProblem { get; private set; }

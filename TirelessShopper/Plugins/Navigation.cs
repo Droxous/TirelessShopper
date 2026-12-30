@@ -25,6 +25,8 @@ internal sealed class Navigation
     private readonly ICallGateSubscriber<bool> isOwn = Gate<bool>("IsPathingForCaller");
     private readonly ICallGateSubscriber<bool> isPathing = Gate<bool>("IsPathing");
     private readonly ICallGateSubscriber<(string Code, string Message, string Report)> failure = Gate<(string, string, string)>("GetLastRouteFailure");
+    private readonly ICallGateSubscriber<(uint Territory, bool GroundReady, bool FlightReady, bool JumpsReady, bool IsBuilding, float Progress)> mapStatus =
+        Gate<(uint, bool, bool, bool, bool, float)>("GetMeshStatus");
     private readonly ICallGateSubscriber<object> stop = Gate<object>("Stop");
     private readonly ICallGateSubscriber<uint, Vector3, uint, float, MovementOptions?, Task> toObject =
         Svc.PluginInterface.GetIpcSubscriber<uint, Vector3, uint, float, MovementOptions?, Task>(Prefix + "PathToInteractable");
@@ -46,6 +48,8 @@ internal sealed class Navigation
     }
 
     public bool IsWalking => this.route is { IsCompleted: false };
+
+    public bool IsMapBuilding => Ipc.Ask(this.mapStatus.InvokeFunc, default) is { IsBuilding: true, GroundReady: false };
 
     /// <summary>Another plugin or the player travels with it.</summary>
     public bool IsUsedByOthers => Ipc.Ask(this.isPathing.InvokeFunc, false) && !Ipc.Ask(this.isOwn.InvokeFunc, false);

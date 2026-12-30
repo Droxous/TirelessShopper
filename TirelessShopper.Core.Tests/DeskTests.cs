@@ -25,6 +25,41 @@ public sealed class DeskTests
     }
 
     [Fact]
+    public void WaitsForTheMapOfTheZone()
+    {
+        this.world.NeverArrives = this.world.IsMapBuilding = true;
+        var (_, id, _) = this.desk.Ask("Tireless", GilCurrency, [(Potion, 5)]);
+        var start = this.world.Now;
+        while ((this.world.Now - start).TotalSeconds < 200)
+        {
+            this.desk.Update();
+            this.world.Tick();
+        }
+
+        Assert.DoesNotContain(this.world.Log, x => x.Contains("got stuck"));
+        this.world.NeverArrives = this.world.IsMapBuilding = false;
+        this.world.Finish(this.desk);
+        Assert.Equal(OperationState.Succeeded, this.desk.Operations.Find(id)!.State);
+    }
+
+    [Fact]
+    public void PaysWithNothingElseWhenAskedTo()
+    {
+        this.desk.MayUseOthers = true;
+        Assert.Equal(StartResult.ItemUnavailable, this.desk.Ask("Tireless", GilCurrency, [(Dye, 1)], isExact: true).Result);
+        Assert.Equal(StartResult.Started, this.desk.Ask("Tireless", GilCurrency, [(Dye, 1)]).Result);
+    }
+
+    [Fact]
+    public void FullBagsAreNoReasonToAskAgainSoon()
+    {
+        this.world.FreeSlots = 0;
+        var (result, _, message) = this.desk.Ask("Tireless", GilCurrency, [(Sword, 1)]);
+        Assert.Equal(StartResult.ItemUnavailable, result);
+        Assert.Contains("room in your bags", message);
+    }
+
+    [Fact]
     public void BuysWholeBundles()
     {
         var (_, id, _) = this.desk.Ask("Tireless", (int)Currency.Tomestone, [(Dye, 4)]);
