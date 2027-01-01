@@ -8,7 +8,7 @@ namespace TirelessShopper.Plugins;
 using VendorAnswer = (uint VendorId, uint ShopId, uint ActorId, uint TerritoryId, Vector3 Position, int SubCurrency)?;
 
 /// <summary>
-/// What other plugins can ask of this one, under "TirelessShopper.". While Knightshopper isn't installed the same calls are
+/// What other plugins can ask of this one, under "TirelessShopper.". While Knightshopper isn't switched on the same calls are
 /// answered under its name too, with the types that it documents, so Tireless buys here without a change.
 /// </summary>
 internal sealed class Endpoints : IDisposable
@@ -19,6 +19,18 @@ internal sealed class Endpoints : IDisposable
 
     /// <summary>The version of Knightshopper's calls that brought the last one of those answered here.</summary>
     private const int KnightshopperVersion = 7;
+
+    /// <summary>What is answered in its place.</summary>
+    private static readonly string[] Calls =
+    [
+        "ApiVersion", "IsBusy", "Purchase.StartItems", "Purchase.StartItemFromVendor", "Purchase.GetStatus", "Purchase.IsRunning", "Purchase.Cancel", "Vendor.FindClosestVendor",
+    ];
+
+    /// <summary>Knightshopper may still be starting. Calls that somebody left behind aren't respected any longer than this.</summary>
+    private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
+
+    /// <summary>Since when somebody else answers although Knightshopper isn't on.</summary>
+    private DateTime? takenSince;
 
     private readonly App app;
     private readonly List<ICallGateProvider> own = [];
@@ -39,23 +51,37 @@ internal sealed class Endpoints : IDisposable
         this.Refresh();
     }
 
-    public static bool IsKnightshopperInstalled => Svc.PluginInterface.InstalledPlugins.Any(x => x.InternalName == Knightshopper);
+    public static bool IsKnightshopperOn => Svc.PluginInterface.InstalledPlugins.Any(x => x.InternalName == Knightshopper && x.IsLoaded);
 
     public bool AnswersForKnightshopper => this.forKnightshopper.Count > 0;
 
-    /// <summary>To be called when plugins or the settings change.</summary>
+    /// <summary>To be called when plugins or the settings change, and every few seconds because not every change is told.</summary>
     public void Refresh()
     {
-        var wanted = this.app.Config.AnswerForKnightshopper && !IsKnightshopperInstalled;
-        if (wanted == this.AnswersForKnightshopper)
-            return;
-        if (wanted)
+        if (!this.app.Config.AnswerForKnightshopper || IsKnightshopperOn)
         {
-            this.Register(this.forKnightshopper, Knightshopper, KnightshopperVersion, this.CountElsewhere);
+            this.takenSince = null;
+            this.Withdraw();
             return;
         }
 
-        this.Withdraw();
+        var answered = Calls.Count(IsAnswered);
+        if (this.AnswersForKnightshopper)
+        {
+            // A Knightshopper that ends takes its calls away only after it counts as switched off, and these went with them.
+            if (answered == Calls.Length)
+                return;
+            this.forKnightshopper.Clear();
+        }
+        else if (answered > 0)
+        {
+            this.takenSince ??= DateTime.UtcNow;
+            if (DateTime.UtcNow - this.takenSince < StartLimit)
+                return;
+        }
+
+        this.takenSince = null;
+        this.Register(this.forKnightshopper, Knightshopper, KnightshopperVersion, this.CountElsewhere);
     }
 
     public void Dispose()
@@ -64,6 +90,8 @@ internal sealed class Endpoints : IDisposable
         Remove(this.own);
         this.Withdraw();
     }
+
+    private static bool IsAnswered(string call) => Svc.PluginInterface.GetIpcSubscriber<object>($"{Knightshopper}.{call}").HasFunction;
 
     private static T OnFramework<T>(Func<T> call) =>
         Svc.Framework.IsInFrameworkUpdateThread ? call() : Svc.Framework.RunOnFrameworkThread(call).GetAwaiter().GetResult();
@@ -78,7 +106,7 @@ internal sealed class Endpoints : IDisposable
     private void Withdraw()
     {
         // When Knightshopper runs by now, its calls are its own, so they aren't taken away from it.
-        if (!Ipc.IsLoaded(Knightshopper))
+        if (!IsKnightshopperOn)
             Remove(this.forKnightshopper);
         this.forKnightshopper.Clear();
     }

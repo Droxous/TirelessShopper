@@ -104,14 +104,14 @@ internal sealed class SettingsPage(App app, Widgets ui)
         else
             Widgets.Text(app.IsLoggedIn ? "Ready" : "Log in to see whether it is ready.", app.IsLoggedIn ? Theme.Good : Theme.Muted);
 
-        ui.SectionTitle("Knightshopper", "Tireless asks for its purchases under Knightshopper's name. While that isn't installed, Tireless Shopper answers.");
+        ui.SectionTitle("Knightshopper", "Tireless asks for its purchases under Knightshopper's name. While that isn't switched on, Tireless Shopper answers.");
         ui.Toggle("Answer in place of Knightshopper", app.Config.AnswerForKnightshopper, x =>
         {
             app.Config.AnswerForKnightshopper = x;
             app.ConfigChanged();
         });
-        if (Endpoints.IsKnightshopperInstalled)
-            Widgets.Wrapped("Knightshopper is installed, so its name is left alone and Tireless buys with it. Uninstall Knightshopper to let Tireless Shopper take over.", Theme.Warning);
+        if (Endpoints.IsKnightshopperOn)
+            Widgets.Wrapped("Knightshopper is switched on, so its name is left alone and Tireless buys with it. Switch it off to let Tireless Shopper take over.", Theme.Warning);
         else if (app.AnswersForKnightshopper)
             Widgets.Text("Tireless buys with Tireless Shopper.", Theme.Good);
 

@@ -158,7 +158,7 @@ internal sealed class App : IDisposable, IShopFacts
         // Dalamud doesn't tell when a plugin was uninstalled, only when it was switched off.
         if (DateTime.UtcNow > this.nextLook)
         {
-            this.nextLook = DateTime.UtcNow.AddSeconds(5);
+            this.nextLook = DateTime.UtcNow.AddSeconds(2);
             this.endpoints.Refresh();
         }
 
