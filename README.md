@@ -13,7 +13,7 @@ Tireless Shopper needs **Tireless Navigation**. Both are meant to come from [Aet
    `https://raw.githubusercontent.com/Droxous/Aethervault/main/repo.json`
 3. Type `/xlplugins`, search for **Tireless Shopper** and install it.
 
-If you have Knightshopper, uninstall it to let Tireless Shopper take over for Tireless.
+If you have Knightshopper, switch it off to let Tireless Shopper take over for Tireless.
 
 ## What it does
 
@@ -48,7 +48,7 @@ If you have Knightshopper, uninstall it to let Tireless Shopper take over for Ti
 
 **Tireless** and **Tireless Duty** may buy without any setup, until you forbid it. Every other plugin needs your permission under *Settings, Other plugins*, where it shows up after its first try.
 
-The calls below are offered under `TirelessShopper.` and, while Knightshopper isn't installed, under `Knightshopper.` too, with the types that its public documentation describes. Other calls of Knightshopper aren't answered.
+The calls below are offered under `TirelessShopper.` and, while Knightshopper isn't switched on, under `Knightshopper.` too, with the types that its public documentation describes. Other calls of Knightshopper aren't answered.
 
 | Call | Types |
 |---|---|
